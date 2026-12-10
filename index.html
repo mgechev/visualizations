@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Visualizations</title>
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(circle at 50% 35%, #11182c 0%, #070a12 70%);
+      color: #eef2ff;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    }
+    main {
+      max-width: 540px;
+      padding: 28px 32px;
+      border-radius: 16px;
+      background: rgba(12, 17, 29, 0.86);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.45);
+    }
+    h1 { margin: 0 0 12px; font-size: 22px; }
+    ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+    a {
+      display: block;
+      padding: 14px 16px;
+      border-radius: 10px;
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #e0f2fe;
+      text-decoration: none;
+      font-weight: 600;
+    }
+    a:hover { background: rgba(56, 189, 248, 0.2); }
+    small { display: block; margin-top: 4px; color: #94a3b8; font-weight: 400; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Visualizations</h1>
+    <ul>
+      <li>
+        <a href="./magenta_rt/">
+          Magenta RealTime 3 (MRT3) — 3D Architecture Explorer
+          <small>Streaming Encoder–Decoder Depthformer, 50-frame KV caches, SpectroStream &amp; 4-bit vs 8-bit quantization</small>
+        </a>
+      </li>
+    </ul>
+  </main>
+</body>
+</html>

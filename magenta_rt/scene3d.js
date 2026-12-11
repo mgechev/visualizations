@@ -878,9 +878,12 @@ export function createMrt3Scene({ canvasHost, labelsLayer, onSelect, onDrill, on
 
   // Micro state cache so we only repaint canvases when needed (~4-5 Hz)
   let focusedLayerKey = null;
+  let focusedStageId = 'encoder';
+  let activeMicroMatrixIdx = 3; // Default to FFN W_up (largest matrix!)
   let microData = null;
   let lastPaintTime = -1;
   let lastPaintBits = -1;
+  let lastPaintMatrixIdx = -1;
   let lastPaintShowNums = null;
   let lastZoomTier = 'macro';
   let matmulStep = 0;
@@ -917,11 +920,15 @@ export function createMrt3Scene({ canvasHost, labelsLayer, onSelect, onDrill, on
     const bp = LAYER_BLUEPRINTS[rec.stageId] || LAYER_BLUEPRINTS.encoder;
     const bits = bp.precisionDomain === 'depth' ? activeVariant.depthBits : activeVariant.backboneBits;
     const labels = getLayerMatrixLabels(rec.stageId);
+    const clampedMatIdx = Math.max(0, Math.min(labels.length - 1, activeMicroMatrixIdx));
+    const [matName, matShape] = labels[clampedMatIdx];
 
-    if (!microData || focusedLayerKey !== rec.key || lastPaintBits !== bits) {
-      microData = buildMicroMatMulData(rec.stageId, rec.layerIdx, bits);
+    if (!microData || focusedLayerKey !== rec.key || lastPaintBits !== bits || lastPaintMatrixIdx !== clampedMatIdx) {
+      microData = buildMicroMatMulData(`${rec.stageId}:m${clampedMatIdx}`, rec.layerIdx, bits);
       focusedLayerKey = rec.key;
+      focusedStageId = rec.stageId;
       lastPaintBits = bits;
+      lastPaintMatrixIdx = clampedMatIdx;
     }
 
     for (let i = 0; i < midMatrixTiles.length; i++) {
@@ -939,14 +946,20 @@ export function createMrt3Scene({ canvasHost, labelsLayer, onSelect, onDrill, on
       tile.tex.needsUpdate = true;
     }
 
-    const focusMeta =
+    const stageTitle =
       rec.stageId === 'depthformer'
-        ? { stageTitle: 'Depthformer', layerIdx: rec.layerIdx, matrixName: 'to_logits', matrixShape: '[12,294 × 1024]' }
+        ? 'Depthformer'
         : rec.stageId === 'temporal-decoder'
-          ? { stageTitle: 'Temporal Decoder', layerIdx: rec.layerIdx, matrixName: 'FFN W_up', matrixShape: '[8192 × 3072]' }
-          : { stageTitle: 'Streaming Encoder', layerIdx: rec.layerIdx, matrixName: 'FFN W_up', matrixShape: '[8192 × 3072]' };
+          ? 'Temporal Decoder'
+          : 'Streaming Encoder';
 
-    paintLiveMatMulBoard(boardCanvas, focusMeta, microData, activeRow, activeCol);
+    paintLiveMatMulBoard(
+      boardCanvas,
+      { stageTitle, layerIdx: rec.layerIdx, matrixName: matName, matrixShape: `[${matShape}]` },
+      microData,
+      activeRow,
+      activeCol,
+    );
     boardTex.needsUpdate = true;
   }
 
@@ -1253,12 +1266,24 @@ export function createMrt3Scene({ canvasHost, labelsLayer, onSelect, onDrill, on
 
     // Notify HUD of semantic zoom tier transitions
     const nextTier = numberReveal > 0.45 ? 'micro' : matrixReveal > 0.35 ? 'mid' : 'macro';
-    if (onZoomChange && (nextTier !== lastZoomTier || (nextTier !== 'macro' && closestRec && focusedLayerKey !== closestRec.key))) {
+    if (
+      onZoomChange &&
+      (nextTier !== lastZoomTier ||
+        (nextTier !== 'macro' && closestRec && focusedLayerKey !== closestRec.key) ||
+        (nextTier === 'micro' && lastPaintMatrixIdx !== activeMicroMatrixIdx))
+    ) {
       lastZoomTier = nextTier;
+      const stageId = closestRec ? closestRec.stageId : focusedStageId;
       const label = closestRec
-        ? `${closestRec.stageId === 'encoder' ? 'Encoder' : closestRec.stageId === 'temporal-decoder' ? 'Temporal Dec' : 'Depthformer'} L${closestRec.layerIdx}`
+        ? `${stageId === 'encoder' ? 'Encoder' : stageId === 'temporal-decoder' ? 'Temporal Dec' : 'Depthformer'} L${closestRec.layerIdx}`
         : 'Overview';
-      onZoomChange({ tier: nextTier, dist: actualDist, layerLabel: label });
+      onZoomChange({
+        tier: nextTier,
+        dist: actualDist,
+        layerLabel: label,
+        matrixChoices: getLayerMatrixLabels(stageId),
+        activeMatrixIdx: activeMicroMatrixIdx,
+      });
     }
 
     renderer.render(scene, camera);
@@ -1286,6 +1311,11 @@ export function createMrt3Scene({ canvasHost, labelsLayer, onSelect, onDrill, on
     highlightSelection,
     flyToStage,
     zoomIntoNumbers,
+    setMicroMatrix: (idx) => {
+      activeMicroMatrixIdx = Math.max(0, Math.min(4, idx));
+      lastPaintMatrixIdx = -1;
+      lastPaintTime = -1;
+    },
     setExplode,
     setPlaying: (v) => { playing = v; },
     setFlowSpeed: (v) => { flowSpeed = v; },

@@ -1,4 +1,5 @@
 import { RVQ_CODEBOOKS } from './modelData.js';
+import { renderConceptPills } from './concepts.js';
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -444,6 +445,21 @@ export function createCodebookLab({ container, onOpenDepthformer }) {
           </div>
 
           <p class="lab-desc">${cb.role}</p>
+          <div class="concept-pill-bar" style="margin-bottom:10px;">${renderConceptPills(['rvq', 'depthformer', 'sampling', 'quantization'])}</div>
+
+          <div class="codec-chain-strip" aria-label="SpectroStream FP32 audio codec chain">
+            <div class="cc-node"><span>48 kHz PCM</span><small>[1, 1920, 2] f32</small></div>
+            <span class="cc-arr">→</span>
+            <div class="cc-node"><span>Causal STFT</span><small>960-pt · 480 bins</small></div>
+            <span class="cc-arr">→</span>
+            <div class="cc-node"><span>7× 2D ResNet</span><small>FP32 Encoder</small></div>
+            <span class="cc-arr">→</span>
+            <div class="cc-node active"><span>RVQ Codebooks</span><small>${state.activeCodebooks}× [1024×256]</small></div>
+            <span class="cc-arr">→</span>
+            <div class="cc-node"><span>7× Transposed</span><small>FP32 Decoder</small></div>
+            <span class="cc-arr">→</span>
+            <div class="cc-node"><span>Causal iSTFT</span><small>48 kHz Stereo</small></div>
+          </div>
 
           <div class="metric-strip">
             <div class="metric-box">

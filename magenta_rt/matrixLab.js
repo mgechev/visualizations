@@ -1,4 +1,5 @@
 import { LAYER_BLUEPRINTS, computeMatrixBytes, formatBytes } from './modelData.js';
+import { renderConceptPills } from './concepts.js';
 
 /**
  * Deterministic pseudo-random generator seeded by matrix/layer/group coordinates
@@ -297,6 +298,13 @@ export function createMatrixLab({ container, onBreadcrumbChange, onOpenCodebooks
       </div>
 
       <p class="lab-desc">${block.role}</p>
+      <div class="concept-pill-bar" style="margin-bottom:10px;">${renderConceptPills(
+        bp.id === 'depthformer'
+          ? ['depthformer', 'quantization', 'sampling']
+          : bp.id === 'musiccoca'
+            ? ['musiccoca', 'cfg', 'quantization']
+            : ['self-attention', 'quantization', 'rmsnorm'],
+      )}</div>
       <div class="eq-bar"><code>${block.equation}</code></div>
 
       <div class="metric-strip">
@@ -589,6 +597,15 @@ export function createMatrixLab({ container, onBreadcrumbChange, onOpenCodebooks
       </div>
 
       <p class="lab-desc">${block.role}</p>
+      <div class="concept-pill-bar" style="margin-bottom:10px;">${renderConceptPills(
+        block.attnMode === 'decoder-self-dad'
+          ? ['self-attention', 'dad', 'kv-cache', 'rope']
+          : block.attnMode === 'cross-attn'
+            ? ['cross-attention', 'kv-cache', 'self-attention']
+            : block.attnMode === 'depth-cb'
+              ? ['depthformer', 'self-attention', 'rvq']
+              : ['self-attention', 'rope', 'kv-cache'],
+      )}</div>
       <div class="eq-bar"><code>${block.equation}</code></div>
 
       <div class="metric-strip">
@@ -761,6 +778,7 @@ export function createMatrixLab({ container, onBreadcrumbChange, onOpenCodebooks
         </div>
       </div>
       <p class="lab-desc">${block.role}</p>
+      <div class="concept-pill-bar" style="margin-bottom:10px;">${renderConceptPills(['rmsnorm', 'self-attention'])}</div>
       <div class="eq-bar"><code>${block.equation}</code></div>
       <div class="panel-card">
         <div class="panel-head">

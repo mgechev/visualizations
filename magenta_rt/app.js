@@ -6,8 +6,10 @@ import {
   LAYER_BLUEPRINTS,
 } from './modelData.js';
 import { createMrt3Scene } from './scene3d.js';
+import { createIntuitionLab } from './intuitionLab.js';
 import { createMatrixLab } from './matrixLab.js';
 import { createCodebookLab } from './codebookLab.js';
+import { CONCEPTS, CONCEPT_ORDER, STAGE_CONCEPTS, renderConceptPills } from './concepts.js';
 
 const BUDGET_STAGES = [
   { id: 'ss-encoder', label: 'SS Enc', color: '#38bdf8' },
@@ -40,8 +42,12 @@ const latencyPill = document.getElementById('top-latency-pill');
 const hud3d = document.getElementById('hud-3d');
 const zoomLodPill = document.getElementById('zoom-lod-pill');
 const zoomLodText = document.getElementById('zoom-lod-text');
+const microMatrixBar = document.getElementById('micro-matrix-bar');
+const intuitionOverlay = document.getElementById('intuition-overlay');
 const matrixOverlay = document.getElementById('matrix-overlay');
 const codebooksOverlay = document.getElementById('codebooks-overlay');
+const conceptBackdrop = document.getElementById('concept-backdrop');
+const conceptDrawer = document.getElementById('concept-drawer');
 
 const inspectorEl = document.getElementById('inspector-3d');
 const stageJumpGrid = document.getElementById('stage-jump-grid');
@@ -66,16 +72,45 @@ const scene3d = createMrt3Scene({
   onDrill: (meta) => {
     drillFromTarget(meta);
   },
-  onZoomChange: ({ tier, layerLabel }) => {
+  onZoomChange: ({ tier, layerLabel, matrixChoices, activeMatrixIdx }) => {
     zoomLodPill.className = `zoom-lod-pill tier-${tier}`;
     if (tier === 'micro') {
       zoomLodText.textContent = `Micro Zoom · ${layerLabel} — Live Numbers & y = x · Wᵀ Multiplication`;
+      if (matrixChoices) {
+        microMatrixBar.classList.remove('hidden');
+        microMatrixBar.innerHTML = matrixChoices
+          .map(
+            ([lbl], idx) =>
+              `<button class="micro-mat-btn ${idx === activeMatrixIdx ? 'active' : ''}" data-mmat="${idx}" type="button">${lbl}</button>`,
+          )
+          .join('');
+        microMatrixBar.querySelectorAll('[data-mmat]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.dataset.mmat);
+            scene3d.setMicroMatrix(idx);
+            microMatrixBar.querySelectorAll('[data-mmat]').forEach((b, i) => b.classList.toggle('active', i === idx));
+          });
+        });
+      }
     } else if (tier === 'mid') {
       zoomLodText.textContent = `Mid Zoom · ${layerLabel} — Internal 3D Weight Matrices (zoom closer for numbers)`;
+      microMatrixBar.classList.add('hidden');
     } else {
       zoomLodText.textContent = 'Macro View · Scroll in on any layer to reveal matrices & live numbers';
+      microMatrixBar.classList.add('hidden');
     }
   },
+});
+
+// Initialize How It Works Intuition & Roofline Lab
+const intuitionLab = createIntuitionLab({
+  container: intuitionOverlay,
+  onSelectVariant: (variantId) => applyVariant(variantId),
+  onOpen3DZoom: () => {
+    setMode('3d');
+    trigger3DZoomIntoNumbers();
+  },
+  onOpenCodebooks: () => openCodebookLab(0),
 });
 
 // Initialize Layer X-Ray & Matrix Lab
@@ -116,6 +151,11 @@ function renderBreadcrumb() {
       ${c.layerIdx !== null ? `<span>›</span><span>L${c.layerIdx}</span>` : ''}
       <span>›</span><strong>${c.blockName}</strong>
     `;
+  } else if (appState.mode === 'intuition') {
+    breadcrumbEl.innerHTML = `
+      <button type="button" data-crumb="overview">3D Overview</button>
+      <span>›</span><strong>How It Works · Mental Models &amp; Roofline</strong>
+    `;
   } else if (appState.mode === 'codebooks') {
     breadcrumbEl.innerHTML = `
       <button type="button" data-crumb="overview">3D Overview</button>
@@ -134,6 +174,7 @@ function renderBreadcrumb() {
 
 function setMode(nextMode) {
   appState.mode = nextMode;
+  if (nextMode !== 'intuition') intuitionLab.stopAnimation();
   if (nextMode !== 'matrix') matrixLab.stopAnimation();
   if (nextMode !== 'codebooks') codebookLab.stopAudio();
 
@@ -144,10 +185,13 @@ function setMode(nextMode) {
   });
 
   hud3d.classList.toggle('hidden', nextMode !== '3d');
+  intuitionOverlay.classList.toggle('visible', nextMode === 'intuition');
   matrixOverlay.classList.toggle('visible', nextMode === 'matrix');
   codebooksOverlay.classList.toggle('visible', nextMode === 'codebooks');
 
-  if (nextMode === 'matrix') {
+  if (nextMode === 'intuition') {
+    intuitionLab.setState({ variant: currentVariant() });
+  } else if (nextMode === 'matrix') {
     matrixLab.setState({ variant: currentVariant() });
   } else if (nextMode === 'codebooks') {
     codebookLab.setState({ variant: currentVariant() });
@@ -257,6 +301,10 @@ function render3DInspector() {
 
     <div class="specs-grid">
       ${stage.specs.map(([k, val]) => `<div class="spec-box"><span class="k">${k}</span><span class="v">${val}</span></div>`).join('')}
+    </div>
+
+    <div class="concept-pill-bar" style="margin-bottom:10px;">
+      ${renderConceptPills(STAGE_CONCEPTS[stage.id] || STAGE_CONCEPTS.overview)}
     </div>
 
     <div class="variant-mini-box">
@@ -378,6 +426,7 @@ function applyVariant(variantId) {
   render3DInspector();
   renderBudgetBar();
 
+  if (appState.mode === 'intuition') intuitionLab.setState({ variant: v });
   if (appState.mode === 'matrix') matrixLab.setState({ variant: v });
   if (appState.mode === 'codebooks') codebookLab.setState({ variant: v });
 }
@@ -449,8 +498,89 @@ document.getElementById('btn-trace-next').addEventListener('click', () => goToTr
 document.getElementById('btn-trace-play').addEventListener('click', toggleTracePlay);
 
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && appState.mode !== '3d') {
-    setMode('3d');
+  if (e.key === 'Escape') {
+    if (!conceptDrawer.classList.contains('hidden')) {
+      closeConceptDrawer();
+    } else if (appState.mode !== '3d') {
+      setMode('3d');
+    }
+  }
+});
+
+// --- Slide-Over Concept Explainer & Papers Drawer ---
+function closeConceptDrawer() {
+  conceptDrawer.classList.add('hidden');
+  conceptBackdrop.classList.add('hidden');
+}
+
+function openConceptDrawer(conceptId = 'self-attention') {
+  const c = CONCEPTS[conceptId] || CONCEPTS['self-attention'];
+  const navPills = CONCEPT_ORDER.map((id) => {
+    const item = CONCEPTS[id];
+    return `<button class="concept-nav-pill ${id === c.id ? 'active' : ''}" data-concept="${id}" type="button">${item.short}</button>`;
+  }).join('');
+
+  const papersHtml = c.papers
+    .map(
+      (p) => `
+        <a class="drawer-paper-card" href="${p.url}" target="_blank" rel="noopener noreferrer">
+          <div class="dpc-title">${p.title} <span>↗</span></div>
+          <div class="dpc-note">${p.note}</div>
+        </a>
+      `,
+    )
+    .join('');
+
+  conceptDrawer.innerHTML = `
+    <div class="cd-header">
+      <div>
+        <div class="lab-kicker">${c.category.toUpperCase()} · DL ENGINEER GUIDE</div>
+        <h3>${c.title}</h3>
+      </div>
+      <button class="btn-chip" id="btn-close-concept" type="button" aria-label="Close concept guide">✕ Close</button>
+    </div>
+
+    <div class="cd-nav">${navPills}</div>
+
+    <div class="cd-body">
+      <div class="eq-bar"><code>${c.equation}</code></div>
+
+      <section class="cd-section">
+        <h4>Intuition (For Deep Learning Readers)</h4>
+        <p>${c.intuition}</p>
+      </section>
+
+      <section class="cd-section">
+        <h4>How Magenta RealTime 3 Uses It</h4>
+        <p>${c.inMrt3}</p>
+      </section>
+
+      <section class="cd-section">
+        <h4>Original Papers &amp; Primary Sources</h4>
+        <div class="cd-papers-list">${papersHtml}</div>
+      </section>
+    </div>
+  `;
+
+  conceptDrawer.classList.remove('hidden');
+  conceptBackdrop.classList.remove('hidden');
+  conceptDrawer.querySelector('#btn-close-concept').addEventListener('click', closeConceptDrawer);
+}
+
+conceptBackdrop.addEventListener('click', closeConceptDrawer);
+document.getElementById('btn-open-concepts').addEventListener('click', () => {
+  const defaultId =
+    appState.mode === 'codebooks'
+      ? 'rvq'
+      : (STAGE_CONCEPTS[appState.selectedStageId] && STAGE_CONCEPTS[appState.selectedStageId][0]) || 'self-attention';
+  openConceptDrawer(defaultId);
+});
+
+// Single delegated listener so inline ? Concept pills work seamlessly across ALL 4 views & drawer!
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-concept]');
+  if (btn) {
+    openConceptDrawer(btn.dataset.concept);
   }
 });
 

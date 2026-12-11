@@ -34,11 +34,13 @@
 
     <div class="mode-tabs" role="tablist" aria-label="Visualization views">
       <button class="mode-tab active" data-mode="3d" role="tab" aria-selected="true" type="button">3D Pipeline</button>
+      <button class="mode-tab" data-mode="intuition" role="tab" aria-selected="false" type="button">How It Works</button>
       <button class="mode-tab" data-mode="matrix" role="tab" aria-selected="false" type="button">Layer X-Ray &amp; Matrices</button>
       <button class="mode-tab" data-mode="codebooks" role="tab" aria-selected="false" type="button">RVQ Codebooks (12)</button>
     </div>
 
     <div class="variant-group">
+      <button id="btn-open-concepts" class="btn-chip" type="button" title="Browse Transformer & MRT3 concept guides and research papers">? Concepts &amp; Papers</button>
       <select id="variant-select" class="variant-select" aria-label="Select MRT3 model variant"></select>
       <span id="top-latency-pill" class="latency-pill ok">38.5 ms / 40 ms ✓</span>
     </div>
@@ -46,10 +48,13 @@
 
   <!-- 3D View HUD -->
   <div id="hud-3d" class="hud-3d">
-    <!-- Live 3D Semantic Zoom Depth Pill -->
-    <div id="zoom-lod-pill" class="zoom-lod-pill tier-macro">
-      <span class="zoom-lod-dot"></span>
-      <span id="zoom-lod-text">Macro View · Scroll in on any layer to reveal matrices &amp; live numbers</span>
+    <!-- Live 3D Semantic Zoom Depth Pill + Inline Micro Matrix Switcher -->
+    <div class="zoom-lod-stack">
+      <div id="zoom-lod-pill" class="zoom-lod-pill tier-macro">
+        <span class="zoom-lod-dot"></span>
+        <span id="zoom-lod-text">Macro View · Scroll in on any layer to reveal matrices &amp; live numbers</span>
+      </div>
+      <div id="micro-matrix-bar" class="micro-matrix-bar hidden" aria-label="Switch 3D zoomed matrix"></div>
     </div>
 
     <!-- Left Compact Controls -->
@@ -96,11 +101,18 @@
     </section>
   </div>
 
+  <!-- How It Works Mental Models & Roofline Lab Overlay -->
+  <main id="intuition-overlay" class="lab-overlay" aria-label="How Magenta RealTime 3 Works"></main>
+
   <!-- Layer X-Ray & Matrix Lab Overlay -->
   <main id="matrix-overlay" class="lab-overlay" aria-label="Layer X-Ray and Weight Matrix Lab"></main>
 
   <!-- RVQ Codebooks & Audio Lab Overlay -->
   <main id="codebooks-overlay" class="lab-overlay" aria-label="RVQ Codebook Explorer"></main>
+
+  <!-- Slide-Over Concept Explainer & Papers Drawer -->
+  <div id="concept-backdrop" class="concept-backdrop hidden" aria-hidden="true"></div>
+  <aside id="concept-drawer" class="concept-drawer hidden" role="dialog" aria-label="Concept Guide and Research Papers"></aside>
 
   <script type="module" src="./app.js"></script>
 </body>

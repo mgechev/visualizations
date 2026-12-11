@@ -159,7 +159,7 @@ export const CONCEPTS = {
     category: 'Neural Audio Codec',
     equation: 'ẑ = E_0[q_0] + E_1[q_1] + … + E_{K-1}[q_{K-1}]  (each E_k ∈ ℝ^{1024×256})',
     intuition:
-      'Transformers predict discrete token IDs (like words in an LLM), not raw audio samples. A Neural Audio Codec (SpectroStream) uses a causal 2D CNN over STFT spectrograms to compress 40 ms of stereo audio into one 256-d latent vector z. Vector Quantization snaps z to the nearest entry in a 1,024-row codebook table E_0 (giving integer token q_0). Residual VQ repeats this 11 more times on the leftover error r_k = z − ẑ_{<k}: q_0 captures beat & bass, q_1–q_7 capture chords & instrument body, and q_8–q_11 capture subtle ultra-high air.',
+      'Transformers predict discrete token IDs (like words in an LLM), not raw audio samples. A Neural Audio Codec (SpectroStream) uses a causal 2D CNN over STFT spectrograms to compress 40 ms of stereo audio into one 256-d latent vector z. Vector Quantization snaps z to the nearest entry in a 1,024-row codebook table E_0 (giving integer token q_0). Residual VQ repeats this 11 more times on the leftover error r_k = z − ẑ_prev: q_0 captures beat & bass, q_1–q_7 capture chords & instrument body, and q_8–q_11 capture subtle ultra-high air.',
     inMrt3:
       'SpectroStream always runs in clean FP32 (never quantized) at 48 kHz stereo (25 Hz frame rate). Input uses 8 RVQ codebooks; output uses 8 (Compact) or 12 (Studio) codebooks.',
     papers: [

@@ -333,22 +333,29 @@ export function createMrt3Scene({ canvasHost, labelsLayer, onSelect, onDrill, on
   scene.background = new THREE.Color(0x09090b);
   scene.fog = new THREE.FogExp2(0x09090b, 0.0105);
 
+  const isPortrait = () => window.innerWidth / Math.max(1, window.innerHeight) < 0.85;
+
   const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.08, 220);
-  camera.position.set(3.2, 14.2, 42.5);
+  if (isPortrait()) {
+    camera.position.set(0.5, 16.5, 62);
+  } else {
+    camera.position.set(3.2, 14.2, 42.5);
+  }
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
+  renderer.domElement.style.touchAction = 'none';
   canvasHost.appendChild(renderer.domElement);
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.07;
-  controls.target.set(3.2, 1.8, 0);
+  controls.target.set(isPortrait() ? 0.5 : 3.2, 1.8, 0);
   controls.minDistance = 2.4;
-  controls.maxDistance = 66;
+  controls.maxDistance = 82;
   controls.maxPolarAngle = Math.PI * 0.495;
   controls.zoomSpeed = 1.15;
 
@@ -1062,16 +1069,22 @@ export function createMrt3Scene({ canvasHost, labelsLayer, onSelect, onDrill, on
     if (!stage) return;
     const pos = new THREE.Vector3(...stage.cam.pos);
     const target = new THREE.Vector3(...stage.cam.target);
+    if (isPortrait() && stageId === 'overview') {
+      pos.set(0.5, 16.5, 62);
+      target.set(0.5, 1.8, 0);
+    } else if (isPortrait()) {
+      pos.z *= 1.38;
+    }
     if (layerIdx !== null && (stageId === 'encoder' || stageId === 'temporal-decoder')) {
       const y = -1.1 + layerIdx * 0.76 + (layerIdx - 4.5) * 0.5 * currentExplode;
       target.y = y;
       pos.y = y + 1.6;
-      pos.z = 11.2;
+      pos.z = isPortrait() ? 15.2 : 11.2;
     } else if (layerIdx !== null && stageId === 'depthformer') {
       const y = 0.4 + layerIdx * 0.68 + (layerIdx - 2.5) * 0.44 * currentExplode;
       target.y = y;
       pos.y = y + 1.4;
-      pos.z = 10.0;
+      pos.z = isPortrait() ? 13.8 : 10.0;
     }
     cameraGoal = { pos, target };
   }
@@ -1092,8 +1105,9 @@ export function createMrt3Scene({ canvasHost, labelsLayer, onSelect, onDrill, on
     highlightSelection(validStage, clampedIdx);
     const worldPos = new THREE.Vector3();
     rec.pivot.getWorldPosition(worldPos);
+    const portraitZ = isPortrait() ? 11.5 : 6.15;
     cameraGoal = {
-      pos: new THREE.Vector3(worldPos.x, worldPos.y + 0.15, worldPos.z + 6.15),
+      pos: new THREE.Vector3(worldPos.x, worldPos.y + 0.15, worldPos.z + portraitZ),
       target: new THREE.Vector3(worldPos.x, worldPos.y + 0.12, worldPos.z + 1.65),
     };
   }
@@ -1109,11 +1123,17 @@ export function createMrt3Scene({ canvasHost, labelsLayer, onSelect, onDrill, on
     }
   }
 
-  window.addEventListener('resize', () => {
-    camera.aspect = window.innerWidth / window.innerHeight;
+  function handleResize() {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    camera.aspect = w / Math.max(1, h);
     camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
-  });
+    renderer.setSize(w, h);
+  }
+  window.addEventListener('resize', handleResize);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', handleResize);
+  }
 
   // Render loop
   const clock = new THREE.Clock();
@@ -1188,8 +1208,9 @@ export function createMrt3Scene({ canvasHost, labelsLayer, onSelect, onDrill, on
       actualDist = camera.position.distanceTo(tmpWorld);
     }
 
-    const matrixReveal = THREE.MathUtils.clamp((16.0 - actualDist) / 5.0, 0, 1);
-    const numberReveal = THREE.MathUtils.clamp((9.8 - actualDist) / 2.6, 0, 1);
+    const portraitPad = isPortrait() ? 5.4 : 0;
+    const matrixReveal = THREE.MathUtils.clamp((16.0 + portraitPad - actualDist) / 5.0, 0, 1);
+    const numberReveal = THREE.MathUtils.clamp((9.8 + portraitPad - actualDist) / 2.6, 0, 1);
 
     const showSpines = matrixReveal < 0.25;
     for (const obj of stackSpineObjects) obj.visible = showSpines;

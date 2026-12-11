@@ -289,7 +289,10 @@ function render3DInspector() {
     stage.id === 'encoder' || stage.id === 'temporal-decoder' || stage.id === 'depthformer';
 
   inspectorEl.innerHTML = `
-    <div class="kicker">${stage.kicker} · ${stageMs.toFixed(2)} ms</div>
+    <div class="inspector-top-row">
+      <div class="kicker">${stage.kicker} · ${stageMs.toFixed(2)} ms</div>
+      <button class="btn-chip mobile-sheet-close" id="btn-close-inspector-mobile" type="button" aria-label="Close inspector">✕</button>
+    </div>
     <h2>${selectionHeading}</h2>
     <p>${stage.desc}</p>
 
@@ -331,6 +334,15 @@ function render3DInspector() {
       }
     </div>
   `;
+
+  const closeMobBtn = inspectorEl.querySelector('#btn-close-inspector-mobile');
+  if (closeMobBtn) {
+    closeMobBtn.addEventListener('click', () => {
+      inspectorEl.classList.remove('mobile-open');
+      const toggleBtn = document.getElementById('btn-mobile-inspector');
+      if (toggleBtn) toggleBtn.classList.remove('active');
+    });
+  }
 
   const zoomBtn = inspectorEl.querySelector('#btn-inspector-zoom-nums');
   if (zoomBtn) zoomBtn.addEventListener('click', trigger3DZoomIntoNumbers);
@@ -492,6 +504,31 @@ document.getElementById('explode-slider').addEventListener('input', (e) => {
 });
 
 document.getElementById('btn-zoom-numbers').addEventListener('click', trigger3DZoomIntoNumbers);
+
+// Mobile 3D quick controls strip
+const mobile3dBar = document.getElementById('mobile-3d-bar');
+if (mobile3dBar) {
+  mobile3dBar.querySelectorAll('[data-mstage]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      select3DTarget(btn.dataset.mstage, null, null, true);
+      mobile3dBar.querySelectorAll('[data-mstage]').forEach((b) => b.classList.toggle('active', b === btn));
+    });
+  });
+  const mobZoom = document.getElementById('btn-mobile-zoom-nums');
+  if (mobZoom) {
+    mobZoom.addEventListener('click', () => {
+      inspectorEl.classList.remove('mobile-open');
+      trigger3DZoomIntoNumbers();
+    });
+  }
+  const mobInsp = document.getElementById('btn-mobile-inspector');
+  if (mobInsp) {
+    mobInsp.addEventListener('click', () => {
+      const open = inspectorEl.classList.toggle('mobile-open');
+      mobInsp.classList.toggle('active', open);
+    });
+  }
+}
 
 document.getElementById('btn-trace-prev').addEventListener('click', () => goToTraceStep(appState.traceStepIdx - 1, true));
 document.getElementById('btn-trace-next').addEventListener('click', () => goToTraceStep(appState.traceStepIdx + 1, true));

@@ -243,7 +243,7 @@ export function createCodebookLab({ container, onOpenDepthformer }) {
       const h = (d.prob / maxP) * plotH;
       const x = padL + i * bw;
       const y = H - padB - h;
-      ctx.fillStyle = i === 0 ? '#34d399' : i < 5 ? '#38bdf8' : 'rgba(129, 140, 248, 0.65)';
+      ctx.fillStyle = i === 0 ? '#34d399' : i < 5 ? '#7a85ff' : 'rgba(147, 156, 255, 0.48)';
       ctx.fillRect(x + 1.5, y, Math.max(3, bw - 3), h);
 
       if (i === 0 || i === 1 || i === 4 || i === 9 || i === 19 || i === 29) {
@@ -314,7 +314,7 @@ export function createCodebookLab({ container, onOpenDepthformer }) {
     ctx.stroke();
 
     // Active codebook wave
-    ctx.strokeStyle = activeCb <= 8 ? '#38bdf8' : '#34d399';
+    ctx.strokeStyle = activeCb <= 8 ? '#7a85ff' : '#34d399';
     ctx.lineWidth = 2.1;
     ctx.beginPath();
     for (let x = 0; x < W - 20; x++) {
@@ -342,11 +342,11 @@ export function createCodebookLab({ container, onOpenDepthformer }) {
         const beat = Math.exp(-Math.pow((c % 12) - 2, 2) / 5);
         const energy = (0.3 + 0.65 * beat) * Math.exp(-cbBand * 0.1) * (0.65 + rng() * 0.45);
         if (!isActiveBand) {
-          ctx.fillStyle = 'rgba(30, 41, 59, 0.35)';
+          ctx.fillStyle = 'rgba(38, 38, 44, 0.32)';
         } else {
           const alpha = Math.min(1, 0.25 + energy * 0.9);
           ctx.fillStyle = cbBand < 8
-            ? `rgba(56, 189, 248, ${alpha.toFixed(2)})`
+            ? `rgba(122, 133, 255, ${alpha.toFixed(2)})`
             : `rgba(52, 211, 153, ${alpha.toFixed(2)})`;
         }
         ctx.fillRect(10 + c * cw, specTop + r * rh, Math.max(2, cw - 1.5), Math.max(2, rh - 1.5));

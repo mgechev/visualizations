@@ -3,7 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark" />
   <title>Magenta RealTime 3 (MRT3) — Interactive Architecture, Matrices &amp; RVQ Codebooks</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
   <script type="importmap">
     {
@@ -18,7 +22,7 @@
   <div id="canvas-container"></div>
   <div id="labels-layer"></div>
 
-  <!-- Top Studio Header -->
+  <!-- Top Studio Header (guitarist.tools dark rail) -->
   <header class="topbar">
     <div class="brand-group">
       <div class="brand-badge">
@@ -29,9 +33,9 @@
     </div>
 
     <div class="mode-tabs" role="tablist" aria-label="Visualization views">
-      <button class="mode-tab active" data-mode="3d" role="tab" type="button">3D Pipeline</button>
-      <button class="mode-tab" data-mode="matrix" role="tab" type="button">Layer X-Ray &amp; Matrices</button>
-      <button class="mode-tab" data-mode="codebooks" role="tab" type="button">RVQ Codebooks (12)</button>
+      <button class="mode-tab active" data-mode="3d" role="tab" aria-selected="true" type="button">3D Pipeline</button>
+      <button class="mode-tab" data-mode="matrix" role="tab" aria-selected="false" type="button">Layer X-Ray &amp; Matrices</button>
+      <button class="mode-tab" data-mode="codebooks" role="tab" aria-selected="false" type="button">RVQ Codebooks (12)</button>
     </div>
 
     <div class="variant-group">
@@ -42,6 +46,12 @@
 
   <!-- 3D View HUD -->
   <div id="hud-3d" class="hud-3d">
+    <!-- Live 3D Semantic Zoom Depth Pill -->
+    <div id="zoom-lod-pill" class="zoom-lod-pill tier-macro">
+      <span class="zoom-lod-dot"></span>
+      <span id="zoom-lod-text">Macro View · Scroll in on any layer to reveal matrices &amp; live numbers</span>
+    </div>
+
     <!-- Left Compact Controls -->
     <aside class="hud-card scene-controls-card">
       <div class="scene-controls-title">Jump to Stage</div>
@@ -55,8 +65,11 @@
         <span>Explode</span>
         <input id="explode-slider" type="range" min="0" max="1" step="0.02" value="0" />
       </label>
+      <button class="btn-secondary-drill" id="btn-zoom-numbers" type="button">
+        🔍 Zoom Into 3D Numbers (y = x·Wᵀ)
+      </button>
       <div class="hint-line">
-        Click any layer slab (L0–L9) or RVQ orb (q0–q11) to inspect. Double-click to drill directly into its matrices or codebooks.
+        Scroll/pinch close to any Encoder, Decoder, or Depthformer layer to open its 3D matrices and watch individual numbers multiply live.
       </div>
     </aside>
 

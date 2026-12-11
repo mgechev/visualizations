@@ -114,15 +114,15 @@ function divergingColor(val, maxAbs = 0.12) {
   const norm = Math.max(-1, Math.min(1, val / maxAbs));
   if (norm < 0) {
     const t = -norm;
-    const r = Math.round(18 + (56 - 18) * t);
-    const g = Math.round(28 + (189 - 28) * t);
-    const b = Math.round(52 + (248 - 52) * t);
+    const r = Math.round(22 + (52 - 22) * t);
+    const g = Math.round(22 + (211 - 22) * t);
+    const b = Math.round(26 + (153 - 26) * t);
     return `rgb(${r},${g},${b})`;
   }
   const t = norm;
-  const r = Math.round(22 + (244 - 22) * t);
-  const g = Math.round(26 + (114 - 26) * t);
-  const b = Math.round(48 + (182 - 48) * t);
+  const r = Math.round(22 + (122 - 22) * t);
+  const g = Math.round(22 + (133 - 22) * t);
+  const b = Math.round(26 + (255 - 26) * t);
   return `rgb(${r},${g},${b})`;
 }
 
@@ -130,14 +130,14 @@ function heatColor(weight) {
   const t = Math.max(0, Math.min(1, weight));
   if (t < 0.35) {
     const u = t / 0.35;
-    return `rgb(${Math.round(13 + u * 28)}, ${Math.round(20 + u * 58)}, ${Math.round(44 + u * 96)})`;
+    return `rgb(${Math.round(17 + u * 26)}, ${Math.round(17 + u * 30)}, ${Math.round(20 + u * 66)})`;
   }
-  if (t < 0.7) {
-    const u = (t - 0.35) / 0.35;
-    return `rgb(${Math.round(41 + u * 168)}, ${Math.round(78 + u * 72)}, ${Math.round(140 + u * 84)})`;
+  if (t < 0.72) {
+    const u = (t - 0.35) / 0.37;
+    return `rgb(${Math.round(43 + u * 90)}, ${Math.round(47 + u * 96)}, ${Math.round(86 + u * 169)})`;
   }
-  const u = (t - 0.7) / 0.3;
-  return `rgb(${Math.round(209 + u * 45)}, ${Math.round(150 + u * 85)}, ${Math.round(224 - u * 114)})`;
+  const u = (t - 0.72) / 0.28;
+  return `rgb(${Math.round(133 + u * 118)}, ${Math.round(143 + u * 48)}, ${Math.round(255 - u * 219)})`;
 }
 
 /**
@@ -328,9 +328,9 @@ export function createMatrixLab({ container, onBreadcrumbChange, onOpenCodebooks
             <canvas id="matrix-heatmap-canvas" width="560" height="260"></canvas>
           </div>
           <div class="legend-row">
-            <span><i class="swatch" style="background:#38bdf8"></i> Negative weight (-0.12)</span>
-            <span><i class="swatch" style="background:#161e34"></i> ~0.00</span>
-            <span><i class="swatch" style="background:#f472b6"></i> Positive weight (+0.12)</span>
+            <span><i class="swatch" style="background:#34d399"></i> Negative weight (-0.12)</span>
+            <span><i class="swatch" style="background:#16161a"></i> ~0.00</span>
+            <span><i class="swatch" style="background:#7a85ff"></i> Positive weight (+0.12)</span>
             <span class="right-note">Each tile = 64-weight group (1 FP16 scale + 1 FP16 bias)</span>
           </div>
         </div>

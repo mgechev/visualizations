@@ -12,10 +12,10 @@ import { createCodebookLab } from './codebookLab.js';
 const BUDGET_STAGES = [
   { id: 'ss-encoder', label: 'SS Enc', color: '#38bdf8' },
   { id: 'musiccoca', label: 'Cond', color: '#c084fc' },
-  { id: 'encoder', label: 'Encoder 10L', color: '#818cf8' },
+  { id: 'encoder', label: 'Encoder 10L', color: '#7a85ff' },
   { id: 'cross-attn', label: 'X-Attn', color: '#fbbf24' },
-  { id: 'temporal-decoder', label: 'Temporal 10L', color: '#a78bfa' },
-  { id: 'depthformer', label: 'Depthformer', color: '#fb7185' },
+  { id: 'temporal-decoder', label: 'Temporal 10L', color: '#939cff' },
+  { id: 'depthformer', label: 'Depthformer', color: '#f87171' },
   { id: 'ss-decoder', label: 'SS Dec', color: '#34d399' },
 ];
 
@@ -38,6 +38,8 @@ const breadcrumbEl = document.getElementById('breadcrumb');
 const variantSelect = document.getElementById('variant-select');
 const latencyPill = document.getElementById('top-latency-pill');
 const hud3d = document.getElementById('hud-3d');
+const zoomLodPill = document.getElementById('zoom-lod-pill');
+const zoomLodText = document.getElementById('zoom-lod-text');
 const matrixOverlay = document.getElementById('matrix-overlay');
 const codebooksOverlay = document.getElementById('codebooks-overlay');
 
@@ -54,7 +56,7 @@ function currentVariant() {
   return MODEL_VARIANTS[appState.variantId] || MODEL_VARIANTS.q8_cb8;
 }
 
-// Initialize 3D Scene
+// Initialize 3D Scene with Semantic Zoom LOD callback
 const scene3d = createMrt3Scene({
   canvasHost: document.getElementById('canvas-container'),
   labelsLayer: document.getElementById('labels-layer'),
@@ -63,6 +65,16 @@ const scene3d = createMrt3Scene({
   },
   onDrill: (meta) => {
     drillFromTarget(meta);
+  },
+  onZoomChange: ({ tier, layerLabel }) => {
+    zoomLodPill.className = `zoom-lod-pill tier-${tier}`;
+    if (tier === 'micro') {
+      zoomLodText.textContent = `Micro Zoom · ${layerLabel} — Live Numbers & y = x · Wᵀ Multiplication`;
+    } else if (tier === 'mid') {
+      zoomLodText.textContent = `Mid Zoom · ${layerLabel} — Internal 3D Weight Matrices (zoom closer for numbers)`;
+    } else {
+      zoomLodText.textContent = 'Macro View · Scroll in on any layer to reveal matrices & live numbers';
+    }
   },
 });
 
@@ -192,6 +204,21 @@ function select3DTarget(stageId, layerIdx = null, codebookIdx = null, fly = true
   renderBreadcrumb();
 }
 
+function trigger3DZoomIntoNumbers() {
+  const sid =
+    appState.selectedStageId === 'encoder' ||
+    appState.selectedStageId === 'temporal-decoder' ||
+    appState.selectedStageId === 'depthformer'
+      ? appState.selectedStageId
+      : 'encoder';
+  const lIdx = appState.selectedLayerIdx ?? (sid === 'depthformer' ? 2 : 4);
+  appState.selectedStageId = sid;
+  appState.selectedLayerIdx = lIdx;
+  scene3d.zoomIntoNumbers(sid, lIdx);
+  render3DInspector();
+  renderBreadcrumb();
+}
+
 function render3DInspector() {
   const stage = STAGES.find((s) => s.id === appState.selectedStageId) || STAGES[0];
   const v = currentVariant();
@@ -211,11 +238,14 @@ function render3DInspector() {
     primaryCtaLabel = 'Open Interactive 12-Codebook RVQ Lab →';
   } else if (stage.drillTarget?.startsWith('layer:')) {
     const lSuffix = appState.selectedLayerIdx !== null ? ` L${appState.selectedLayerIdx}` : '';
-    primaryCtaLabel = `Drill Into Layer${lSuffix} & Weight Matrices →`;
+    primaryCtaLabel = `Open Full Layer${lSuffix} X-Ray & Matrices →`;
   }
 
+  const isTransformerLayer =
+    stage.id === 'encoder' || stage.id === 'temporal-decoder' || stage.id === 'depthformer';
+
   inspectorEl.innerHTML = `
-    <div class="kicker" style="color:${stage.color}">${stage.kicker} · ${stageMs.toFixed(2)} ms</div>
+    <div class="kicker">${stage.kicker} · ${stageMs.toFixed(2)} ms</div>
     <h2>${selectionHeading}</h2>
     <p>${stage.desc}</p>
 
@@ -239,15 +269,23 @@ function render3DInspector() {
 
     <div class="cta-stack">
       ${
+        isTransformerLayer
+          ? `<button class="btn-secondary-drill" id="btn-inspector-zoom-nums" type="button">🔍 Zoom Into 3D Live Numbers (y = x·Wᵀ)</button>`
+          : ''
+      }
+      ${
         primaryCtaLabel
           ? `<button class="btn-primary-drill" id="btn-drill-primary" type="button">${primaryCtaLabel}</button>`
           : `<div class="cta-row-2">
                <button class="btn-primary-drill" id="btn-jump-xray" type="button">Layer &amp; Matrices →</button>
-               <button class="btn-primary-drill" id="btn-jump-cb" type="button">12 RVQ Codebooks →</button>
+               <button class="btn-secondary-drill" id="btn-jump-cb" type="button">12 RVQ Codebooks →</button>
              </div>`
       }
     </div>
   `;
+
+  const zoomBtn = inspectorEl.querySelector('#btn-inspector-zoom-nums');
+  if (zoomBtn) zoomBtn.addEventListener('click', trigger3DZoomIntoNumbers);
 
   const primaryBtn = inspectorEl.querySelector('#btn-drill-primary');
   if (primaryBtn) {
@@ -354,7 +392,6 @@ for (const id of VARIANT_ORDER) {
 }
 variantSelect.addEventListener('change', (e) => applyVariant(e.target.value));
 
-// Populate stage jump pills
 const stageButtons = [
   ['overview', 'Overview'],
   ['ss-encoder', '1. SS Enc'],
@@ -372,7 +409,6 @@ stageJumpGrid.querySelectorAll('.stage-pill').forEach((btn) => {
   btn.addEventListener('click', () => select3DTarget(btn.dataset.stage, null, null, true));
 });
 
-// Populate 9 flow steps
 flowStepsStrip.innerHTML = FRAME_TRACE_STEPS.map(
   (s, i) => `<button class="step-chip ${i === 0 ? 'active' : ''}" data-step="${i}" type="button">${s.step}. ${s.title.split(' ')[0]}</button>`,
 ).join('');
@@ -380,12 +416,10 @@ flowStepsStrip.querySelectorAll('.step-chip').forEach((btn) => {
   btn.addEventListener('click', () => goToTraceStep(Number(btn.dataset.step), true));
 });
 
-// Mode tabs
 document.querySelectorAll('.mode-tab').forEach((btn) => {
   btn.addEventListener('click', () => setMode(btn.dataset.mode));
 });
 
-// 3D Scene controls
 const btnPlay3d = document.getElementById('btn-3d-play');
 btnPlay3d.addEventListener('click', () => {
   appState.scenePlaying = !appState.scenePlaying;
@@ -407,6 +441,8 @@ document.getElementById('btn-3d-reset').addEventListener('click', () => {
 document.getElementById('explode-slider').addEventListener('input', (e) => {
   scene3d.setExplode(Number(e.target.value));
 });
+
+document.getElementById('btn-zoom-numbers').addEventListener('click', trigger3DZoomIntoNumbers);
 
 document.getElementById('btn-trace-prev').addEventListener('click', () => goToTraceStep(appState.traceStepIdx - 1, true));
 document.getElementById('btn-trace-next').addEventListener('click', () => goToTraceStep(appState.traceStepIdx + 1, true));

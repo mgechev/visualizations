@@ -13,7 +13,6 @@ const appState = {
 
 const breadcrumbEl = document.getElementById('breadcrumb');
 const variantSelect = document.getElementById('variant-select');
-const latencyPill = document.getElementById('top-latency-pill');
 const flowOverlay = document.getElementById('flow-overlay');
 const intuitionOverlay = document.getElementById('intuition-overlay');
 const matrixOverlay = document.getElementById('matrix-overlay');
@@ -134,8 +133,6 @@ function applyVariant(variantId) {
   appState.variantId = variantId;
   const v = currentVariant();
   variantSelect.value = v.id;
-  latencyPill.textContent = `${v.medianMs.toFixed(1)} ms / 40 ms ${v.realtimeM1Pro ? '✓' : '⚠'}`;
-  latencyPill.className = `latency-pill ${v.badgeClass}`;
 
   if (appState.mode === 'flow') zoomFlowLab.setState({ variant: v });
   if (appState.mode === 'intuition') intuitionLab.setState({ variant: v });
@@ -147,7 +144,7 @@ for (const id of VARIANT_ORDER) {
   const v = MODEL_VARIANTS[id];
   const opt = document.createElement('option');
   opt.value = v.id;
-  opt.textContent = `${v.shortLabel} · ${v.medianMs.toFixed(1)} ms`;
+  opt.textContent = v.shortLabel;
   variantSelect.appendChild(opt);
 }
 variantSelect.addEventListener('change', (e) => applyVariant(e.target.value));

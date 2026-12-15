@@ -6,6 +6,60 @@
  */
 
 export const CONCEPTS = {
+  'stft-explained': {
+    id: 'stft-explained',
+    short: 'Wave & STFT',
+    title: 'Air Pressure (PCM) → Causal 960-pt Hann STFT',
+    category: 'Plain-English Audio Basics',
+    equation: 'PCM [1920, 2]  →  Hann Window (960)  →  Causal STFT [480 freq bins]',
+    intuition:
+      'Sound is air vibrating against a microphone, measured 48,000 times per second as numbers from -1.0 to +1.0 (air-pressure readings). Raw wave squiggles hide what notes you played, so STFT converts them into a musical equalizer over time (480 frequency buckets). "960-pt" means a 20 ms slice, "Hann" smoothly fades the slice edges to prevent fake buzz, and "Causal" means it ONLY looks at the present & past — never the future!',
+    inMrt3:
+      'SpectroStream runs this exact Causal 960-pt Hann STFT in clean FP32 at the very start of every 40 ms frame so the neural network immediately sees your guitar notes and chords.',
+    papers: [
+      {
+        title: 'High Fidelity Neural Audio Compression — EnCodec (Défossez et al., 2022)',
+        url: 'https://arxiv.org/abs/2210.13438',
+        note: 'Explains causal STFT front-ends for streaming neural audio codecs.',
+      },
+    ],
+  },
+  'latent-quantize': {
+    id: 'latent-quantize',
+    short: 'Latents & Quantize',
+    title: 'Latent Vectors ("Musical Fingerprints") & Quantization',
+    category: 'Plain-English ML Basics',
+    equation: '3,840 wave floats → 256-d Latent z → Snap to Discrete Choice (Quantize)',
+    intuition:
+      'A "latent vector" is simply a compact list of 256 hidden numbers that acts like a musical fingerprint (pitch, warmth, attack, stereo feel). "Quantizing" means rounding a smooth continuous value to a fixed menu of discrete choices — like matching any paint color to a 256-crayon box. MRT3 uses quantization in two distinct ways: snapping audio fingerprints to dictionary token IDs (RVQ), and packing 2.36B neural weights into 4–8 bit integers for Mac RAM speed.',
+    inMrt3:
+      'Audio token quantization lets the Transformer predict sound like words in an LLM, while weight quantization shrinks memory traffic so your Mac hits the 40 ms real-time budget.',
+    papers: [
+      {
+        title: 'SoundStream: An End-to-End Neural Audio Codec (Zeghidour et al., 2021)',
+        url: 'https://arxiv.org/abs/2107.03312',
+        note: 'Introduces latent audio compression and Residual Vector Quantization.',
+      },
+    ],
+  },
+  'layer-roles': {
+    id: 'layer-roles',
+    short: 'Why 3 Layer Stacks?',
+    title: 'What Every Layer Stack Does (Encoder vs Temporal Decoder vs Depthformer)',
+    category: 'Plain-English Architecture',
+    equation: 'Listener (10L Enc)  →  Composer (10L Temporal Dec)  →  Detail Painter (6L Depth)',
+    intuition:
+      'MRT3 divides live jamming into three jobs just like a human band: (1) The 10-Layer Encoder is the Listener — early layers hear notes & hits, deeper layers understand chords and 20-second progressions. (2) The 10-Layer Temporal Decoder is the Composer — advancing through TIME (frame by frame), it listens to your guitar + its own past output to decide one high-level musical plan for the next 40 ms. (3) The 6-Layer Depthformer is the Detail Painter — unpacking that single plan into 8–12 coarse-to-fine audio tokens quickly.',
+    inMrt3:
+      'Splitting "composing across time" from "painting fine audio detail" lets MRT3 have a huge 2.1B musical brain while running the 8–12× inner loop on a tiny 91M model!',
+    papers: [
+      {
+        title: 'Magenta RealTime 3 (Google DeepMind)',
+        url: 'https://magenta.withgoogle.com/mrt3',
+        note: 'Official architecture overview of MRT3’s hierarchical streaming design.',
+      },
+    ],
+  },
   'self-attention': {
     id: 'self-attention',
     short: 'Self-Attention (Q/K/V)',
@@ -265,6 +319,9 @@ export const CONCEPTS = {
 };
 
 export const CONCEPT_ORDER = [
+  'stft-explained',
+  'latent-quantize',
+  'layer-roles',
   'self-attention',
   'cross-attention',
   'kv-cache',
@@ -280,14 +337,16 @@ export const CONCEPT_ORDER = [
 ];
 
 export const STAGE_CONCEPTS = {
-  overview: ['self-attention', 'kv-cache', 'depthformer', 'rvq', 'quantization'],
-  'ss-encoder': ['rvq'],
-  musiccoca: ['musiccoca', 'cfg'],
-  encoder: ['self-attention', 'rope', 'kv-cache', 'rmsnorm', 'quantization'],
-  'cross-attn': ['cross-attention', 'kv-cache'],
-  'temporal-decoder': ['self-attention', 'dad', 'cross-attention', 'kv-cache', 'quantization'],
-  depthformer: ['depthformer', 'sampling', 'rvq', 'quantization'],
-  'ss-decoder': ['rvq'],
+  overview: ['layer-roles', 'stft-explained', 'latent-quantize', 'self-attention', 'cross-attention'],
+  'input-wave': ['stft-explained', 'latent-quantize'],
+  'ss-encoder': ['stft-explained', 'latent-quantize', 'rvq'],
+  musiccoca: ['musiccoca', 'cfg', 'latent-quantize'],
+  encoder: ['layer-roles', 'self-attention', 'kv-cache', 'rope'],
+  'cross-attn': ['cross-attention', 'layer-roles', 'kv-cache'],
+  'temporal-decoder': ['layer-roles', 'self-attention', 'dad', 'cross-attention'],
+  depthformer: ['depthformer', 'layer-roles', 'sampling', 'rvq'],
+  'ss-decoder': ['rvq', 'stft-explained', 'latent-quantize'],
+  'output-wave': ['stft-explained', 'layer-roles'],
 };
 
 /**

@@ -144,7 +144,7 @@ function heatColor(weight) {
 /**
  * Interactive Layer X-Ray & Weight/Attention Matrix Explorer.
  */
-export function createMatrixLab({ container, onBreadcrumbChange, onOpenCodebooks }) {
+export function createMatrixLab({ container, onBreadcrumbChange, onOpenFlow, onOpenCodebooks }) {
   const state = {
     blueprintId: 'encoder',
     layerIdx: 0,
@@ -297,6 +297,13 @@ export function createMatrixLab({ container, onBreadcrumbChange, onOpenCodebooks
         </div>
       </div>
 
+      <div class="why-card">
+        <div class="why-title">What am I looking at &amp; why do ML engineers use this?</div>
+        <p class="why-body">
+          Every stage in the <strong>Flow</strong> diagram multiplies your vector <code>x</code> by a giant learned table of numbers (<strong>weights W</strong>).
+          The <strong>heatmap</strong> reveals weight patterns and outliers; the <strong>staircase chart</strong> shows how much precision is kept when shrinking 16-bit weights down to 8-bit or 4-bit so each frame finishes under 40 ms.
+        </p>
+      </div>
       <p class="lab-desc">${block.role}</p>
       <div class="concept-pill-bar" style="margin-bottom:10px;">${renderConceptPills(
         bp.id === 'depthformer'
@@ -596,6 +603,12 @@ export function createMatrixLab({ container, onBreadcrumbChange, onOpenCodebooks
         </div>
       </div>
 
+      <div class="why-card">
+        <div class="why-title">What am I looking at &amp; why do ML engineers use this?</div>
+        <p class="why-body">
+          <strong>Attention heatmaps</strong> are one of the most standard debugging tools in machine learning. Each row is one of <strong>${attn.heads} attention heads</strong>; bright cells show which past slices (up to 2 seconds back) it is listening to — letting engineers check whether the band locks onto your beats and chords instead of ignoring you or looping.
+        </p>
+      </div>
       <p class="lab-desc">${block.role}</p>
       <div class="concept-pill-bar" style="margin-bottom:10px;">${renderConceptPills(
         block.attnMode === 'decoder-self-dad'
@@ -777,6 +790,12 @@ export function createMatrixLab({ container, onBreadcrumbChange, onOpenCodebooks
           <h2 class="lab-title">${block.name} <span class="mono-pill">${block.shape}</span></h2>
         </div>
       </div>
+      <div class="why-card">
+        <div class="why-title">What am I looking at &amp; why do ML engineers use this?</div>
+        <p class="why-body">
+          Before each layer multiplies your vector, <strong>RMSNorm</strong> rescales overly loud or tiny numbers back into a healthy range so activations don’t explode or vanish across 10 stacked layers.
+        </p>
+      </div>
       <p class="lab-desc">${block.role}</p>
       <div class="concept-pill-bar" style="margin-bottom:10px;">${renderConceptPills(['rmsnorm', 'self-attention'])}</div>
       <div class="eq-bar"><code>${block.equation}</code></div>
@@ -882,6 +901,10 @@ export function createMatrixLab({ container, onBreadcrumbChange, onOpenCodebooks
     container.innerHTML = `
       <div class="xray-layout">
         <aside class="xray-sidebar">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+            <span class="lab-kicker" style="margin:0;">INSIDE A LAYER</span>
+            <button class="btn-chip" id="btn-xray-back-flow" type="button">← Back to Flow</button>
+          </div>
           <div class="mod-pills">${moduleButtons}</div>
           ${layerPills}
           <div class="xray-summary">
@@ -897,6 +920,10 @@ export function createMatrixLab({ container, onBreadcrumbChange, onOpenCodebooks
       </div>
     `;
 
+    const backFlowBtn = container.querySelector('#btn-xray-back-flow');
+    if (backFlowBtn && onOpenFlow) {
+      backFlowBtn.addEventListener('click', () => onOpenFlow());
+    }
     container.querySelectorAll('[data-bp]').forEach((btn) => {
       btn.addEventListener('click', () => {
         setState({ blueprintId: btn.dataset.bp, layerIdx: 0 });

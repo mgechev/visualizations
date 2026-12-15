@@ -37,7 +37,7 @@ function simulateVariantMs(variant, bandwidthGbPerSec) {
  *  3. Two Nested Loops (25 Hz Temporal × 8–12× Depthformer) + Live CFG Steering Explorer
  *  4. Why 4-bit/8-bit Weights ≠ 4-bit/8-bit Audio (Quantization vs FP32 Audio Pipeline)
  */
-export function createIntuitionLab({ container, onSelectVariant, onOpen3DZoom, onOpenCodebooks }) {
+export function createIntuitionLab({ container, onSelectVariant, onOpenMatrices, onOpenCodebooks }) {
   const state = {
     variant: MODEL_VARIANTS.q8_cb8,
     bandwidthGb: 200,
@@ -77,8 +77,8 @@ export function createIntuitionLab({ container, onSelectVariant, onOpen3DZoom, o
     const H = canvas.height;
     ctx.clearRect(0, 0, W, H);
 
-    // Background
-    ctx.fillStyle = '#060608';
+    // Background matched to guitarist.tools Studio sunken surface
+    ctx.fillStyle = document.documentElement.dataset.theme === 'light' ? '#efeff2' : '#1a2024';
     ctx.fillRect(0, 0, W, H);
 
     // Top half: RNN (1 compressed hidden state) vs MRT3 Transformer (50 exact KV frames)
@@ -163,7 +163,7 @@ export function createIntuitionLab({ container, onSelectVariant, onOpen3DZoom, o
     ctx.textAlign = 'left';
 
     // Bottom: Nested Depthformer Inner Loop indicator
-    ctx.fillStyle = '#16161a';
+    ctx.fillStyle = document.documentElement.dataset.theme === 'light' ? '#ffffff' : '#2a3136';
     ctx.fillRect(14, 212, W - 28, 42);
     ctx.strokeStyle = 'rgba(255,255,255,0.08)';
     ctx.strokeRect(14, 212, W - 28, 42);
@@ -251,7 +251,7 @@ export function createIntuitionLab({ container, onSelectVariant, onOpen3DZoom, o
             </p>
           </div>
           <div class="intuition-hero-actions">
-            <button class="btn-primary-drill" id="btn-int-zoom-3d" type="button">🔍 Zoom Into 3D Live Matrices</button>
+            <button class="btn-primary-drill" id="btn-int-matrices" type="button">Inspect Weight Matrices →</button>
             <button class="btn-secondary-drill" id="btn-int-codebooks" type="button">Open 12 RVQ Codebooks →</button>
           </div>
         </header>
@@ -398,10 +398,10 @@ export function createIntuitionLab({ container, onSelectVariant, onOpen3DZoom, o
           <section class="panel-card intuition-card span-2">
             <div class="panel-head">
               <div>
-                <div class="lab-kicker">5 · CONCEPT GLOSSARY &amp; FOUNDATIONAL PAPERS</div>
-                <h3>Transformer, Audio Codec &amp; Quantization Concepts (Click Any Card for Full Guide)</h3>
+                <div class="lab-kicker">5 · INTERACTIVE CONCEPT VISUALIZER &amp; FOUNDATIONAL PAPERS</div>
+                <h3>Transformer, Audio Codec &amp; Quantization Concepts (Click Any Card for Interactive Visual Diagram)</h3>
               </div>
-              <span class="mono-subtle">12 Concepts · Direct arXiv &amp; DeepMind Links</span>
+              <span class="mono-subtle">15 Interactive Diagrams · arXiv &amp; DeepMind Links</span>
             </div>
             <div class="papers-library-grid">
               ${CONCEPT_ORDER.map((id) => {
@@ -416,7 +416,7 @@ export function createIntuitionLab({ container, onSelectVariant, onOpen3DZoom, o
                   <article class="concept-lib-card">
                     <div class="clc-top">
                       <span class="clc-cat">${c.category}</span>
-                      <button class="btn-chip" data-concept="${c.id}" type="button">Explain →</button>
+                      <button class="btn-chip accent" data-concept="${c.id}" type="button">✦ Visualize →</button>
                     </div>
                     <h4>${c.title}</h4>
                     <p>${c.intuition}</p>
@@ -474,8 +474,8 @@ export function createIntuitionLab({ container, onSelectVariant, onOpen3DZoom, o
       });
     });
 
-    container.querySelector('#btn-int-zoom-3d').addEventListener('click', () => {
-      if (onOpen3DZoom) onOpen3DZoom();
+    container.querySelector('#btn-int-matrices').addEventListener('click', () => {
+      if (onOpenMatrices) onOpenMatrices();
     });
     container.querySelector('#btn-int-codebooks').addEventListener('click', () => {
       if (onOpenCodebooks) onOpenCodebooks();

@@ -330,8 +330,8 @@ function paintLiveMatMulBoard(canvas, meta, data, activeRow, activeCol) {
  */
 export function createMrt3Scene({ canvasHost, labelsLayer, onSelect, onDrill, onZoomChange }) {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x09090b);
-  scene.fog = new THREE.FogExp2(0x09090b, 0.0105);
+  scene.background = new THREE.Color(0x22282c);
+  scene.fog = new THREE.FogExp2(0x22282c, 0.0085);
 
   const isPortrait = () => window.innerWidth / Math.max(1, window.innerHeight) < 0.85;
 
@@ -359,19 +359,20 @@ export function createMrt3Scene({ canvasHost, labelsLayer, onSelect, onDrill, on
   controls.maxPolarAngle = Math.PI * 0.495;
   controls.zoomSpeed = 1.15;
 
-  // Calibrated neutral studio lighting (Linear / Geist carbon mood)
-  scene.add(new THREE.AmbientLight(0xd4d4d8, 0.65));
-  const keyLight = new THREE.DirectionalLight(0xf4f4f5, 1.38);
-  keyLight.position.set(14, 28, 22);
+  // Calibrated architectural studio lighting (Brendan Bycroft / Dieter Rams aesthetic)
+  const ambientLight = new THREE.AmbientLight(0xffffff, 0.92);
+  scene.add(ambientLight);
+  const keyLight = new THREE.DirectionalLight(0xfffdf8, 1.15);
+  keyLight.position.set(16, 30, 22);
   scene.add(keyLight);
-  const rimLight = new THREE.DirectionalLight(0x7a85ff, 0.88);
+  const rimLight = new THREE.DirectionalLight(0xcbd5e1, 0.65);
   rimLight.position.set(-20, 14, -18);
   scene.add(rimLight);
-  const bottomLight = new THREE.PointLight(0x5e6ad2, 0.85, 48);
+  const bottomLight = new THREE.PointLight(0x94a3b8, 0.35, 52);
   bottomLight.position.set(0, -3, 6);
   scene.add(bottomLight);
 
-  const grid = new THREE.GridHelper(68, 34, 0x26262c, 0x16161a);
+  let grid = new THREE.GridHelper(68, 34, 0x3c454a, 0x2a3136);
   grid.position.y = -2.3;
   scene.add(grid);
 
@@ -406,19 +407,18 @@ export function createMrt3Scene({ canvasHost, labelsLayer, onSelect, onDrill, on
     labelAnchors.push({ stageId, el, pos: worldPos.clone(), basePos: worldPos.clone() });
   }
 
-  function makeGlassBox(w, h, d, color, opacity = 0.76, domain = null) {
+  function makeGlassBox(w, h, d, color, opacity = 0.86, domain = null) {
     const geo = new THREE.BoxGeometry(w, h, d);
-    const mat = new THREE.MeshPhysicalMaterial({
+    const mat = new THREE.MeshStandardMaterial({
       color,
       emissive: color,
-      emissiveIntensity: 0.14,
-      roughness: 0.3,
-      metalness: 0.14,
+      emissiveIntensity: 0.05,
+      roughness: 0.52,
+      metalness: 0.08,
       transparent: true,
       opacity,
-      transmission: 0.08,
     });
-    const edgeMat = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.65 });
+    const edgeMat = new THREE.LineBasicMaterial({ color: 0x27272a, transparent: true, opacity: 0.32 });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), edgeMat));
     if (domain === 'backbone') backboneMaterials.push({ mat, edgeMat, baseColor: new THREE.Color(color), baseOpacity: opacity });
@@ -431,6 +431,7 @@ export function createMrt3Scene({ canvasHost, labelsLayer, onSelect, onDrill, on
   ssEncGroup.position.set(-16.2, 1.5, 0);
   scene.add(ssEncGroup);
 
+  // --- STAGE 0: Live Guitar Input Sound Wave (clickable!) ---
   const inWaveBars = [];
   for (let i = 0; i < 14; i++) {
     const bar = new THREE.Mesh(
@@ -438,10 +439,18 @@ export function createMrt3Scene({ canvasHost, labelsLayer, onSelect, onDrill, on
       new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.65 }),
     );
     bar.position.set(-5.2 + i * 0.22, 0, 0);
-    registerClickable(bar, { stageId: 'ss-encoder' });
+    registerClickable(bar, { stageId: 'input-wave' });
     ssEncGroup.add(bar);
     inWaveBars.push(bar);
   }
+  const inWaveHitBox = new THREE.Mesh(
+    new THREE.BoxGeometry(3.3, 2.7, 1.3),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }),
+  );
+  inWaveHitBox.position.set(-3.75, 0, 0);
+  registerClickable(inWaveHitBox, { stageId: 'input-wave' });
+  ssEncGroup.add(inWaveHitBox);
+  addLabel('input-wave', 'Live Guitar Wave', '[1, 1920, 2] f32 · Click to inspect', new THREE.Vector3(-20.0, 3.35, 0));
 
   for (let i = 0; i < 7; i++) {
     const t = i / 6;
@@ -700,11 +709,19 @@ export function createMrt3Scene({ canvasHost, labelsLayer, onSelect, onDrill, on
       new THREE.MeshStandardMaterial({ color: 0x34d399, emissive: 0x059669, emissiveIntensity: 0.7 }),
     );
     bar.position.set(2.7 + i * 0.22, 0, 0);
-    registerClickable(bar, { stageId: 'ss-decoder' });
+    registerClickable(bar, { stageId: 'output-wave' });
     ssDecGroup.add(bar);
     outWaveBars.push(bar);
   }
+  const outWaveHitBox = new THREE.Mesh(
+    new THREE.BoxGeometry(3.3, 2.7, 1.3),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }),
+  );
+  outWaveHitBox.position.set(4.15, 0, 0);
+  registerClickable(outWaveHitBox, { stageId: 'output-wave' });
+  ssDecGroup.add(outWaveHitBox);
   addLabel('ss-decoder', 'SpectroStream Decoder', 'RVQ Sum + 7× Transposed ResNet + iSTFT', new THREE.Vector3(18.8, 4.3, 0));
+  addLabel('output-wave', 'AI Band Stereo Wave', '[1, 2, 1920] i16 · Click to inspect', new THREE.Vector3(23.0, 3.35, 0));
 
   // --- Glowing Signal Pathways ---
   const flowDefs = [
@@ -1059,6 +1076,13 @@ export function createMrt3Scene({ canvasHost, labelsLayer, onSelect, onDrill, on
       cur.edgeMat.opacity = 1.0;
       cur.mat.emissiveIntensity = 0.44;
     }
+    for (const bar of inWaveBars) {
+      bar.material.emissiveIntensity = stageId === 'input-wave' ? 1.7 : 0.65;
+    }
+    for (const bar of outWaveBars) {
+      bar.material.emissiveIntensity = stageId === 'output-wave' ? 1.7 : 0.7;
+    }
+    cocaBox.material.emissiveIntensity = stageId === 'musiccoca' ? 0.52 : 0.14;
     for (const a of labelAnchors) {
       a.el.classList.toggle('selected', a.stageId === stageId);
     }
@@ -1324,11 +1348,32 @@ export function createMrt3Scene({ canvasHost, labelsLayer, onSelect, onDrill, on
     }
   }
 
+  function setTheme(theme) {
+    const isLight = theme === 'light';
+    const bgHex = isLight ? 0xfafafa : 0x22282c;
+    scene.background.setHex(bgHex);
+    scene.fog.color.setHex(bgHex);
+    scene.fog.density = isLight ? 0.0062 : 0.0085;
+    ambientLight.intensity = isLight ? 0.94 : 0.78;
+    keyLight.intensity = isLight ? 1.15 : 1.22;
+
+    scene.remove(grid);
+    grid = new THREE.GridHelper(
+      68,
+      34,
+      isLight ? 0xd4d4d8 : 0x3c454a,
+      isLight ? 0xe4e4e7 : 0x2a3136,
+    );
+    grid.position.y = -2.3;
+    scene.add(grid);
+  }
+
   applyVariant(activeVariant);
   animate();
 
   return {
     applyVariant,
+    setTheme,
     highlightSelection,
     flyToStage,
     zoomIntoNumbers,

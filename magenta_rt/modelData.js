@@ -160,6 +160,24 @@ export const STAGES = [
     ],
   },
   {
+    id: 'input-wave',
+    cam: { pos: [-21.8, 3.8, 10.6], target: [-19.9, 1.5, 0] },
+    kicker: 'STAGE 0 · RAW 48 KHZ AUDIO CAPTURE',
+    color: '#38bdf8',
+    title: 'Live Guitar Sound Wave (PCM Input)',
+    drillable: true,
+    drillTarget: 'codebooks',
+    desc: 'Every 40 ms, your audio interface hands MRT3 a raw 2D array of 1,920 stereo air-pressure readings (Left & Right floats in [-1.0, +1.0]). Right now it is just raw amplitudes — the neural network does not yet know pitch, chords, or tempo.',
+    tensorIn: 'Analog Guitar → ADC 48 kHz',
+    tensorOut: '[1, 1920, 2] float32 PCM',
+    specs: [
+      ['Tensor Shape', '[1, 1920, 2] f32'],
+      ['Sample Rate', '48,000 Hz Stereo'],
+      ['Frame Slice', '40 ms (1,920 samples)'],
+      ['Payload Size', '15.4 KB raw float32'],
+    ],
+  },
+  {
     id: 'ss-encoder',
     cam: { pos: [-17.5, 5.2, 13.5], target: [-15.5, 1.8, 0] },
     kicker: 'STAGE 1 · CAUSAL 2D CNN + RVQ',
@@ -185,7 +203,7 @@ export const STAGES = [
     title: 'MusicCoCa Style + Role + CFG Embedder',
     drillable: true,
     drillTarget: 'layer:musiccoca',
-    desc: 'Encodes your text prompt ("slow blues in A minor") asynchronously via TFLite MusicCoCa into 12 style RVQ tokens (6 active + 6 masked), concatenates 8 audio tokens, 1 Role token (e.g. bass+drums), and 3 discretized CFG scale tokens (24 total channels), and projects them into a 3,072-d vector.',
+    desc: 'Encodes your active text style prompt asynchronously via TFLite MusicCoCa into 12 style RVQ tokens (6 active + 6 masked), concatenates 8 audio tokens, 1 Role token (e.g. bass+drums), and 3 discretized CFG scale tokens (24 total channels), and projects them into a 3,072-d vector.',
     tensorIn: '[1, 1, 24] int32 tokens',
     tensorOut: '[1, 1, 3072] bfloat16',
     specs: [
@@ -275,7 +293,7 @@ export const STAGES = [
     title: 'SpectroStream RVQ & Audio Decoder',
     drillable: true,
     drillTarget: 'codebooks',
-    desc: 'Looks up each of the 8–12 sampled integer tokens in its dedicated 1,024-row RVQ codebook table, sums the 256-d embeddings coarse-to-fine, expands them through 7 Causal 2D Transposed ResNet blocks back into 480 complex STFT bins, and synthesizes 1,920 stereo samples via Inverse STFT — while looping the tokens back into the Temporal Decoder for the next 40 ms.',
+    desc: 'Looks up each of the 8–12 sampled integer tokens in its dedicated 1,024-row RVQ codebook table, sums the 256-d embeddings coarse-to-fine, expands them through 7 Causal 2D Transposed ResNet blocks back into 480 complex STFT bins, and synthesizes 1,920 stereo samples via Inverse STFT.',
     tensorIn: '[1, 8..12] int32 RVQ codes',
     tensorOut: '[1, 2, 1920] 48 kHz stereo',
     specs: [
@@ -283,6 +301,24 @@ export const STAGES = [
       ['Conv Stack', '7× Transposed 2D ResNet'],
       ['Synthesis', 'Causal iSTFT (960-pt)'],
       ['Precision', 'FP32 (No bitcrushing)'],
+    ],
+  },
+  {
+    id: 'output-wave',
+    cam: { pos: [24.2, 3.8, 10.6], target: [22.8, 1.5, 0] },
+    kicker: 'STAGE 8 · STEREO PLAYBACK & FEEDBACK LOOP',
+    color: '#34d399',
+    title: 'AI Band Sound Wave (PCM Out + Loop)',
+    drillable: true,
+    drillTarget: 'codebooks',
+    desc: 'The finished 40 ms stereo accompaniment audio (bass, drums, keys) streams to your speakers as 16-bit PCM [1, 2, 1920]. At the exact same instant, the 8–12 generated RVQ integer tokens loop back into the Temporal Decoder so the AI remembers what it just played!',
+    tensorIn: '[1, 2, 1920] float32 iSTFT',
+    tensorOut: '[1, 2, 1920] int16 PCM + Loop',
+    specs: [
+      ['Output Shape', '[1, 2, 1920] int16'],
+      ['Sample Rate', '48 kHz Stereo DAC'],
+      ['Feedback Loop', '8–12 tokens → Dec L0'],
+      ['Audio Quality', 'Full 16-bit / FP32'],
     ],
   },
 ];
@@ -691,17 +727,17 @@ export const RVQ_CODEBOOKS = [
 export const FRAME_TRACE_STEPS = [
   {
     step: 1,
-    stageId: 'ss-encoder',
+    stageId: 'input-wave',
     title: 'Capture 40 ms Guitar Audio',
     tensor: '[1, 1920, 2] f32',
-    op: 'CoreAudio 48 kHz stereo buffer → 960-pt Causal STFT (480 freq bins)',
+    op: 'CoreAudio 48 kHz stereo PCM floats [-1..+1] captured from your guitar',
   },
   {
     step: 2,
     stageId: 'ss-encoder',
     title: 'SpectroStream Encode → 8 RVQ Codes',
     tensor: '[1, 8] int32',
-    op: '7× Causal 2D ResNet (FP32) compresses STFT into 8 discrete tokens (0..1023)',
+    op: 'Causal 960-pt STFT + 7× 2D ResNet (FP32) compresses wave into 8 tokens (0..1023)',
   },
   {
     step: 3,
@@ -741,16 +777,16 @@ export const FRAME_TRACE_STEPS = [
   {
     step: 8,
     stageId: 'ss-decoder',
-    title: 'RVQ Codebook Lookup & Sum',
-    tensor: '8–12× [256] → [1, 256] f32',
-    op: 'Sums coarse-to-fine embeddings from 1,024-entry RVQ tables',
+    title: 'SpectroStream RVQ & iSTFT',
+    tensor: '8–12× [256] → 480 bins → wave',
+    op: 'Sums coarse-to-fine embeddings → 7× Transposed ResNet → Causal iSTFT',
   },
   {
     step: 9,
-    stageId: 'ss-decoder',
-    title: 'SpectroStream iSTFT & Feedback',
+    stageId: 'output-wave',
+    title: 'Stereo Audio Out & Feedback Loop',
     tensor: '[1, 2, 1920] i16 PCM',
-    op: '7× Transposed 2D ResNet + iSTFT → speakers; tokens loop back to Step 6!',
+    op: 'Streams 40 ms stereo accompaniment to speakers; tokens loop back to Step 6!',
   },
 ];
 

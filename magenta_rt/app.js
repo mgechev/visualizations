@@ -1,5 +1,5 @@
 import { MODEL_VARIANTS, VARIANT_ORDER } from './modelData.js';
-import { createZoomFlowLab } from './zoomFlowLab.js?v=8';
+import { createZoomFlowLab } from './zoomFlowLab.js?v=9';
 import { createIntuitionLab } from './intuitionLab.js?v=7';
 import { createMatrixLab } from './matrixLab.js?v=6';
 import { createCodebookLab } from './codebookLab.js';

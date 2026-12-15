@@ -14,7 +14,7 @@ import {
   drawDepthformerStage,
   drawSpectroStreamDecStage,
 } from './zoomFlowDrawersLate.js?v=8';
-import { INPUT_PRESETS, PRESET_ORDER, buildFrameSnapshot } from './dataFlowModel.js?v=8';
+import { buildFrameSnapshot } from './dataFlowModel.js?v=8';
 import { DEFAULT_ABLATION } from './ablationState.js?v=8';
 import { createAblationAudioEngine } from './ablationAudio.js?v=8';
 import { createAblationConsole } from './ablationConsole.js?v=8';
@@ -30,22 +30,12 @@ const STAGE_DRAWERS = {
   'ss-dec': drawSpectroStreamDecStage,
 };
 
-const STAGE_DRILL = {
-  musiccoca: { kind: 'matrix', bp: 'musiccoca', block: 'coca_proj', label: 'Inspect Style Weights →' },
-  'ss-enc': { kind: 'codebooks', cb: 0, label: 'Hear RVQ Codebooks →' },
-  'concat-fuse': { kind: 'matrix', bp: 'musiccoca', block: 'coca_proj', label: 'Inspect Fusion Weights →' },
-  'stream-enc': { kind: 'matrix', bp: 'encoder', block: 'enc_self_attn', label: 'Inspect Encoder Attention →' },
-  'temp-dec': { kind: 'matrix', bp: 'temporal-decoder', block: 'dec_x_attn', label: 'Inspect Cross-Attention →' },
-  depthformer: { kind: 'matrix', bp: 'depthformer', block: 'dep_logits', label: 'Inspect Depthformer →' },
-  'ss-dec': { kind: 'codebooks', cb: 0, label: 'Hear RVQ Codebooks →' },
-};
-
 /**
  * Interactive 2D Semantic-Zoom Pipeline Explorer styled with guitarist.tools Studio tokens.
- * Descriptions live directly inside each box beneath its title (no bottom footer bar).
- * Arrow labels render in a top pass so they are never hidden behind stage cards.
+ * Clean full-bleed canvas (click any stage to zoom in, click background to fit overview,
+ * scroll/pinch to zoom, drag to pan) paired with the docked Live Audio & Ablation Console.
  */
-export function createZoomFlowLab({ container, onOpenMatrices, onOpenCodebooks }) {
+export function createZoomFlowLab({ container }) {
   const state = {
     variant: null,
     presetId: 'classic_rock_em',
@@ -83,7 +73,6 @@ export function createZoomFlowLab({ container, onOpenMatrices, onOpenCodebooks }
   function flyToFit() {
     state.focusedStageId = null;
     state.goal = computeFitTransform();
-    syncHud();
   }
 
   function flyToStage(stageId) {
@@ -92,13 +81,6 @@ export function createZoomFlowLab({ container, onOpenMatrices, onOpenCodebooks }
     const rect = canvas ? canvas.getBoundingClientRect() : { width: 1200, height: 680 };
     const z = Math.min((rect.width * 0.7) / st.w, (rect.height * 0.84) / st.h);
     state.goal = { x: st.x + st.w / 2, y: st.y + st.h / 2, z: Math.max(0.88, Math.min(1.45, z)) };
-    syncHud();
-  }
-
-  function stepStage(delta) {
-    const idx = FLOW_STAGES.findIndex((s) => s.id === state.focusedStageId);
-    const nextIdx = idx === -1 ? (delta > 0 ? 0 : FLOW_STAGES.length - 1) : (idx + delta + FLOW_STAGES.length) % FLOW_STAGES.length;
-    flyToStage(FLOW_STAGES[nextIdx].id);
   }
 
   function screenToWorld(clientX, clientY) {
@@ -108,25 +90,21 @@ export function createZoomFlowLab({ container, onOpenMatrices, onOpenCodebooks }
     return { x: state.camX + sx / state.zoom, y: state.camY + sy / state.zoom };
   }
 
-  function syncHud() {
-    container.querySelectorAll('[data-fstage]').forEach((btn) => {
-      const target = btn.dataset.fstage;
-      btn.classList.toggle('active', target === 'all' ? !state.focusedStageId : target === state.focusedStageId);
-    });
-    const zoomBadge = container.querySelector('#zf-zoom-badge');
-    if (zoomBadge) {
-      const tier = state.zoom >= 0.76 ? 'Deep Internals' : 'High-Level Story';
-      zoomBadge.textContent = `${Math.round(state.zoom * 100)}% · ${tier}`;
-    }
-    const drillBtn = container.querySelector('#zf-drill-btn');
-    if (drillBtn) {
-      const link = state.focusedStageId ? STAGE_DRILL[state.focusedStageId] : null;
-      if (link) {
-        drillBtn.textContent = link.label;
-        drillBtn.hidden = false;
-      } else {
-        drillBtn.hidden = true;
-      }
+  function stepCameraGoal(dt) {
+    if (!state.goal) return;
+    const k = 1 - Math.exp(-8 * dt);
+    state.camX += (state.goal.x - state.camX) * k;
+    state.camY += (state.goal.y - state.camY) * k;
+    state.zoom += (state.goal.z - state.zoom) * k;
+    if (
+      Math.abs(state.goal.x - state.camX) < 0.8 &&
+      Math.abs(state.goal.y - state.camY) < 0.8 &&
+      Math.abs(state.goal.z - state.zoom) < 0.004
+    ) {
+      state.camX = state.goal.x;
+      state.camY = state.goal.y;
+      state.zoom = state.goal.z;
+      state.goal = null;
     }
   }
 
@@ -137,28 +115,7 @@ export function createZoomFlowLab({ container, onOpenMatrices, onOpenCodebooks }
     const dt = state.lastTs ? Math.min(0.05, (ts - state.lastTs) / 1000) : 0.016;
     state.lastTs = ts;
     if (state.playing) state.simTime += dt;
-
-    if (state.goal) {
-      const k = 1 - Math.exp(-8 * dt);
-      state.camX += (state.goal.x - state.camX) * k;
-      state.camY += (state.goal.y - state.camY) * k;
-      state.zoom += (state.goal.z - state.zoom) * k;
-      if (
-        Math.abs(state.goal.x - state.camX) < 0.8 &&
-        Math.abs(state.goal.y - state.camY) < 0.8 &&
-        Math.abs(state.goal.z - state.zoom) < 0.004
-      ) {
-        state.camX = state.goal.x;
-        state.camY = state.goal.y;
-        state.zoom = state.goal.z;
-        state.goal = null;
-      }
-      const zoomBadge = container.querySelector('#zf-zoom-badge');
-      if (zoomBadge) {
-        const tier = state.zoom >= 0.76 ? 'Deep Internals' : 'High-Level Story';
-        zoomBadge.textContent = `${Math.round(state.zoom * 100)}% · ${tier}`;
-      }
-    }
+    stepCameraGoal(dt);
 
     const rect = canvas.getBoundingClientRect();
     if (rect.width < 20 || rect.height < 20) return;
@@ -181,7 +138,6 @@ export function createZoomFlowLab({ container, onOpenMatrices, onOpenCodebooks }
     ctx.translate(-state.camX, -state.camY);
 
     drawStudioGrid(ctx, pal);
-    // Pass 1: connector curves & moving beads underneath cards
     drawFlowTracks(ctx, state.simTime, pal, state.ablation);
 
     const snap = buildFrameSnapshot(state.presetId, state.variant);
@@ -189,7 +145,6 @@ export function createZoomFlowLab({ container, onOpenMatrices, onOpenCodebooks }
     const macroAlpha = Math.max(0, Math.min(1, (0.76 - state.zoom) / 0.16));
     const deepAlpha = Math.max(0, Math.min(1, (state.zoom - 0.66) / 0.18));
 
-    // Pass 2: stage cards + clipped body contents (hard guarantee against overflow!)
     for (const st of FLOW_STAGES) {
       drawStageShell(ctx, st, st.id === state.focusedStageId, pal, state.ablation);
 
@@ -216,7 +171,6 @@ export function createZoomFlowLab({ container, onOpenMatrices, onOpenCodebooks }
       ctx.restore();
     }
 
-    // Pass 3: connector pill labels ON TOP of everything so none are ever hidden behind boxes!
     drawFlowEdgeLabels(ctx, pal, state.zoom, state.ablation);
     ctx.restore();
   }
@@ -231,7 +185,6 @@ export function createZoomFlowLab({ container, onOpenMatrices, onOpenCodebooks }
       const after = screenToWorld(e.clientX, e.clientY);
       state.camX += before.x - after.x;
       state.camY += before.y - after.y;
-      syncHud();
     }, { passive: false });
 
     canvas.addEventListener('pointerdown', (e) => {
@@ -259,39 +212,14 @@ export function createZoomFlowLab({ container, onOpenMatrices, onOpenCodebooks }
         const pt = screenToWorld(e.clientX, e.clientY);
         const hit = FLOW_STAGES.find((s) => pt.x >= s.x && pt.x <= s.x + s.w && pt.y >= s.y && pt.y <= s.y + s.h);
         if (hit) flyToStage(hit.id);
+        else if (state.focusedStageId || state.zoom > 0.65) flyToFit();
       }
     });
   }
 
   function render() {
-    const presetOpts = PRESET_ORDER.map((id) => {
-      const p = INPUT_PRESETS[id];
-      return `<option value="${id}" ${id === state.presetId ? 'selected' : ''}>${p.label}</option>`;
-    }).join('');
-
-    const stagePills = FLOW_STAGES.map(
-      (s) => `<button class="btn-chip" data-fstage="${s.id}" type="button">${s.short}</button>`,
-    ).join('');
-
     container.innerHTML = `
       <div class="zf-shell">
-        <div class="zf-toolbar">
-          <div class="zf-pills">
-            <button class="btn-chip active" data-fstage="all" type="button">Overview</button>
-            ${stagePills}
-          </div>
-          <div class="zf-controls">
-            <button class="btn-chip accent" id="zf-drill-btn" type="button" hidden></button>
-            <button class="btn-chip" id="zf-prev" type="button" aria-label="Previous stage" title="Previous stage">←</button>
-            <button class="btn-chip" id="zf-next" type="button" aria-label="Next stage" title="Next stage">→</button>
-            <select id="zf-preset" class="df-preset-select" aria-label="Simulated guitar input">${presetOpts}</select>
-            <button class="btn-chip" id="zf-zoom-out" type="button" aria-label="Zoom out">−</button>
-            <span class="mono-subtle" id="zf-zoom-badge">100%</span>
-            <button class="btn-chip" id="zf-zoom-in" type="button" aria-label="Zoom in">+</button>
-            <button class="btn-chip ${state.playing ? 'active' : ''}" id="zf-play" type="button">${state.playing ? '⏸' : '▶'}</button>
-          </div>
-        </div>
-
         <div class="zf-canvas-stage">
           <canvas id="zf-canvas" class="zf-canvas" aria-label="Zoomable Magenta RealTime 3 architecture flow"></canvas>
         </div>
@@ -314,40 +242,10 @@ export function createZoomFlowLab({ container, onOpenMatrices, onOpenCodebooks }
       onFocusStage: (stageId) => flyToStage(stageId),
     });
 
-    container.querySelectorAll('[data-fstage]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        if (btn.dataset.fstage === 'all') flyToFit();
-        else flyToStage(btn.dataset.fstage);
-      });
-    });
-    container.querySelector('#zf-preset').addEventListener('change', (e) => {
-      state.presetId = e.target.value;
-    });
-    container.querySelector('#zf-zoom-in').addEventListener('click', () => {
-      state.goal = { x: state.camX, y: state.camY, z: Math.min(2.0, state.zoom * 1.35) };
-    });
-    container.querySelector('#zf-zoom-out').addEventListener('click', () => {
-      state.goal = { x: state.camX, y: state.camY, z: Math.max(0.22, state.zoom / 1.35) };
-    });
-    container.querySelector('#zf-play').addEventListener('click', (e) => {
-      state.playing = !state.playing;
-      e.target.textContent = state.playing ? '⏸' : '▶';
-      e.target.classList.toggle('active', state.playing);
-    });
-    container.querySelector('#zf-prev').addEventListener('click', () => stepStage(-1));
-    container.querySelector('#zf-next').addEventListener('click', () => stepStage(1));
-    container.querySelector('#zf-drill-btn').addEventListener('click', () => {
-      const link = state.focusedStageId ? STAGE_DRILL[state.focusedStageId] : null;
-      if (!link) return;
-      if (link.kind === 'matrix' && onOpenMatrices) onOpenMatrices(link.bp, link.block);
-      else if (link.kind === 'codebooks' && onOpenCodebooks) onOpenCodebooks(link.cb);
-    });
-
     const fit = computeFitTransform();
     state.camX = fit.x;
     state.camY = fit.y;
     state.zoom = fit.z;
-    syncHud();
     startAnimation();
   }
 
